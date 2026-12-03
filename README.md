@@ -1,6 +1,7 @@
 # Medical Insurance Charges — End-to-End MLOps Pipeline (CA4)
 
-**Student:** Corey Whyte 
+**Student:** Corey Whyte
+
 **Module:** Big Data Architecture 
 
 This repository operationalises the Medical Insurance Charges prediction use case (originally built as a manual Linear Regression Flask app in CA1) into an automated **6-stage MLOps pipeline** powered by **GitHub Actions, MLflow, Docker Hub, Kind Kubernetes and Argo CD (GitOps)**.
