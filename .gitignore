@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.DS_Store
+.Rhistory
+
+# Generated pipeline outputs (stored as GitHub Artifacts / Docker layers)
+data/processed/
+models/*.joblib
+models/*.pkl
+models/model_metadata.json
+mlruns/
+mlflow.db
+reports/

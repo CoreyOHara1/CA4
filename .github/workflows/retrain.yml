@@ -1,0 +1,69 @@
+name: Continuous Monitoring & Retraining
+
+on:
+  schedule:
+    # Weekly scheduled drift check every Sunday at 02:00 UTC
+    - cron: "0 2 * * 0"
+  repository_dispatch:
+    # External monitoring webhook trigger (e.g., from Prometheus / alerting job)
+    types: [drift-detected]
+  workflow_dispatch:
+    inputs:
+      simulate_drift:
+        description: "Simulate shifted production data to test drift detection"
+        type: boolean
+        default: true
+      force_retrain:
+        description: "Force full retraining pipeline even if data is stable"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  drift-check:
+    runs-on: ubuntu-latest
+    outputs:
+      drift_detected: ${{ steps.check.outputs.drift_detected }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Build baseline reference stats and run PSI drift check
+        id: check
+        run: |
+          python -m src.preprocess
+          SIM_FLAG=""
+          if [ "${{ inputs.simulate_drift }}" = "true" ] || [ "${{ github.event_name }}" = "repository_dispatch" ]; then
+            SIM_FLAG="--simulate-drift"
+          fi
+          python -m src.drift_check $SIM_FLAG
+          DRIFT=$(python -c "import json; print(str(json.load(open('reports/drift_summary.json'))['drift_detected']).lower())")
+          echo "drift_detected=$DRIFT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload HTML and JSON drift monitoring report
+        uses: actions/upload-artifact@v4
+        with:
+          name: drift-report-${{ github.run_id }}
+          path: reports/
+
+  retrain-pipeline:
+    needs: drift-check
+    if: >-
+      needs.drift-check.outputs.drift_detected == 'true' ||
+      inputs.force_retrain == true
+    uses: ./.github/workflows/ml-pipeline.yml
+    secrets: inherit

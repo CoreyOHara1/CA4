@@ -1,0 +1,127 @@
+name: ML Training & Delivery Pipeline
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "app/**"
+      - "Dockerfile"
+      - "requirements.txt"
+      - ".github/workflows/ml-pipeline.yml"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: write
+
+jobs:
+  preprocess:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Acquire and preprocess insurance dataset
+        run: python -m src.preprocess
+
+      - name: Upload processed dataset artifact (tagged with run ID for lineage)
+        uses: actions/upload-artifact@v4
+        with:
+          name: processed-data-${{ github.run_id }}
+          path: data/processed/
+
+  train:
+    runs-on: ubuntu-latest
+    needs: preprocess
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install training and MLflow dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Download processed dataset artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: processed-data-${{ github.run_id }}
+          path: data/processed/
+
+      - name: Train model, enforce R2 quality gate, and log to MLflow
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: python -m src.train --min-r2 0.80
+
+      - name: Upload trained model artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-bundle-${{ github.run_id }}
+          path: models/
+
+      - name: Upload MLflow tracking logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-runs-${{ github.run_id }}
+          path: mlruns/
+
+  build-and-push:
+    runs-on: ubuntu-latest
+    needs: train
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download trained model artifact to bake into Docker image
+        uses: actions/download-artifact@v4
+        with:
+          name: model-bundle-${{ github.run_id }}
+          path: models/
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+
+      - name: Build and push immutable SHA-runID and latest Docker images
+        run: |
+          IMAGE="${{ secrets.DOCKER_HUB_USERNAME }}/insurance-mlops"
+          TAG="${GITHUB_SHA::8}-run${GITHUB_RUN_ID}"
+          docker build -t "${IMAGE}:latest" -t "${IMAGE}:${TAG}" .
+          docker push "${IMAGE}:latest"
+          docker push "${IMAGE}:${TAG}"
+          echo "Published ${IMAGE}:${TAG} and ${IMAGE}:latest"
+
+      - name: Update k8s/deployment.yaml image tag for Argo CD GitOps sync
+        run: |
+          IMAGE="${{ secrets.DOCKER_HUB_USERNAME }}/insurance-mlops"
+          TAG="${GITHUB_SHA::8}-run${GITHUB_RUN_ID}"
+          sed -i "s|image: .*/insurance-mlops:.*|image: ${IMAGE}:${TAG}|g" k8s/deployment.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add k8s/deployment.yaml
+          git diff --cached --quiet || (git commit -m "chore(gitops): deploy ${IMAGE}:${TAG} [skip ci]" && git pull --rebase origin main && git push origin main)

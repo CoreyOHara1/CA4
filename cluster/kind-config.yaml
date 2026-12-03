@@ -1,0 +1,8 @@
+# Three-node Kind Kubernetes cluster (1 control-plane + 2 workers)
+# Kept outside k8s/ so Argo CD does not attempt to apply cluster config
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker

@@ -1,0 +1,39 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: insurance-mlops-testing
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/CoreyOHara1/CA4.git
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: testing
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: insurance-mlops-production
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/CoreyOHara1/CA4.git
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: production
+  syncPolicy:
+    # Manual approval gate: no 'automated' block, so production waits for human sync
+    syncOptions:
+      - CreateNamespace=true

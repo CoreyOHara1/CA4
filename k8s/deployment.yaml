@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: insurance-mlops
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: insurance-mlops
+  template:
+    metadata:
+      labels:
+        app: insurance-mlops
+    spec:
+      containers:
+        - name: insurance-mlops
+          image: coreyohara1/insurance-mlops:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds: 15
