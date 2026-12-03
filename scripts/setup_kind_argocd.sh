@@ -43,8 +43,10 @@ kubectl create namespace production --dry-run=client -o yaml | kubectl apply -f 
 
 echo "[4/5] Installing Argo CD into argocd namespace..."
 kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml --server-side
-echo "Waiting for argocd-server deployment to become ready..."
+echo "Waiting for Argo CD core components (server, repo-server, controller) to become ready..."
 kubectl rollout status deployment/argocd-server -n argocd --timeout=240s
+kubectl rollout status deployment/argocd-repo-server -n argocd --timeout=240s
+kubectl rollout status statefulset/argocd-application-controller -n argocd --timeout=240s
 
 echo "[5/5] Applying multi-environment Argo CD Applications (testing + production)..."
 kubectl apply -f argocd/multi-app.yaml
