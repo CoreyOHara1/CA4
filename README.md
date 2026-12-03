@@ -1,9 +1,9 @@
 # Medical Insurance Charges — End-to-End MLOps Pipeline (CA4)
 
-**Student:** Corey Whyte (`L00204932`)  
-**Module:** Big Data Architecture (ATU Donegal)
+**Student:** Corey Whyte 
+**Module:** Big Data Architecture 
 
-This repository operationalises the Medical Insurance Charges prediction use case (originally built as a manual Linear Regression Flask app in CA1) into an automated **6-stage MLOps pipeline** powered by **GitHub Actions, MLflow, Docker Hub, Kind Kubernetes, and Argo CD (GitOps)**.
+This repository operationalises the Medical Insurance Charges prediction use case (originally built as a manual Linear Regression Flask app in CA1) into an automated **6-stage MLOps pipeline** powered by **GitHub Actions, MLflow, Docker Hub, Kind Kubernetes and Argo CD (GitOps)**.
 
 ---
 
@@ -42,7 +42,7 @@ The trained `GradientBoostingRegressor` (`models/model.joblib`) and its lineage 
 
 ---
 
-## Repository Structure
+## Repo Structure
 
 - `src/preprocess.py` — Stage 1: Acquires the 1,338-row dataset, validates schema, cleans strings, engineers `is_obese` and `smoker_obese` features, splits 80/20, and exports `reference_stats.json`.
 - `src/train.py` — Stage 2: Trains `GradientBoostingRegressor`, benchmarks against naive mean and CA1 `LinearRegression`, logs params/metrics/`git_sha` to MLflow, enforces an `R² >= 0.80` quality gate, and saves `models/model.joblib`.
