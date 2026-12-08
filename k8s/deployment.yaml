@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: insurance-mlops
-          image: coreyohara1/insurance-mlops:5b026558-run47097033684
+          image: coreyohara1/insurance-mlops:1cccac91-run48123656499
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5000
